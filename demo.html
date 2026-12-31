@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Eight trees, thirty-two donors</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f5ef;color:#132c36;font:16px/1.5 system-ui,sans-serif}
+main{width:min(1120px,94%);margin:38px auto}h1{font:normal clamp(35px,5vw,62px)/1.07 Georgia,serif;letter-spacing:-.04em;margin:15px 0}
+p{max-width:780px}small,.tag{font:600 11px/1.45 monospace;letter-spacing:.11em;text-transform:uppercase}.tag{color:#006f66}
+.controls{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:26px 0}
+button,select{font:inherit;border:1px solid #93a6a4;border-radius:6px;padding:9px 14px;background:white;color:inherit}
+button{color:white;background:#143846;cursor:pointer}button:hover{background:#007c72}
+section{display:grid;grid-template-columns:repeat(3,1fr);gap:15px}
+article{min-width:0;background:white;border:1px solid #d5dfda;border-top:4px solid var(--ink);border-radius:8px;padding:18px}
+h2{font-size:20px;margin:0;color:var(--ink)}article p{font-size:14px;min-height:44px;margin:6px 0 17px}
+svg{width:100%;display:block}strong{font:normal 34px Georgia,serif}summary{cursor:pointer}
+.metric{display:flex;align-items:center;justify-content:space-between;border-top:1px solid #dae1de;margin-top:12px;padding-top:12px;font-size:13px}
+#note{font:normal 23px/1.35 Georgia,serif;max-width:950px}footer{margin-top:22px;border-top:1px solid #b2c3c0;padding:16px 0;font-size:14px}
+@media(max-width:850px){section{grid-template-columns:1fr}article p{min-height:0}article svg{max-width:470px}}
+</style>
+<main><div class="tag">Interactive experiment &nbsp; / &nbsp; Random forests</div>
+<h1>Eight trees, thirty-two donors</h1>
+<p>When features are missing, each tree can try a few plausible replacements. A row is a tree, a column is a donor, and each colored square is an evaluation. All three methods spend the same budget.</p>
+<div class="controls"><label>Tree responses <select id="regime"><option value="mostly">Mostly agree</option><option value="equal">Identical</option><option value="opposite">Opposite pairs</option></select></label>
+<button id="draw">Shuffle assignments</button><span id="target"></span></div>
+<section id="cards"></section><p id="note" aria-live="polite"></p>
+<footer><b>How to read this.</b> The estimate is the fraction of selected votes for class 1. Expected error is the exact sum of squared probability errors across both classes, averaged over all assignments. Smaller is better. Shuffling changes individual estimates while the expectation stays fixed.
+<p>This teaching example uses synthetic binary votes and one group of eight trees. The paper tests 96 trees on ten UCI datasets. The opposite-pairs case shows why balancing cannot always help.</p></footer></main>
+<script>
+const $=s=>document.getElementById(s), seq=n=>Array.from({length:n},(_,i)=>i), sum=a=>a.reduce((b,c)=>b+c,0), avg=a=>sum(a)/a.length;
+const variance=a=>avg(a.map(v=>(v-avg(a))**2));
+function shuffle(n){let a=seq(n);for(let i=n-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function show(){
+let mode=$('regime').value, T=seq(8), D=seq(32), votes=T.map(t=>D.map(i=>{
+ let b=+(i<14); if(mode==='opposite'&&t%2)return 1-b;
+ return mode==='mostly'&&(i*7+t*11)%31<5?1-b:b
+})), mu=avg(votes.map(avg)), shared=shuffle(32).slice(0,4), whole=shuffle(32);
+let S=2*28/124*variance(D.map(i=>avg(T.map(t=>votes[t][i])))), I=2*28/124*avg(votes.map(variance))/8,B=(8*I-S)/7;
+let plans=[T.map(()=>shared),T.map(()=>shuffle(32).slice(0,4)),T.map(t=>whole.slice(4*t,4*t+4))];
+$('target').textContent='Full target '+(mu*100).toFixed(2)+'%';
+$('cards').innerHTML=plans.map((p,j)=>{
+let color=['#a14f21','#3f60a0','#00776e'][j], est=avg(p.map((a,t)=>avg(a.map(i=>votes[t][i]))));
+return '<article style="--ink:'+color+'"><h2>'+['Shared','Independent','Balanced'][j]+'</h2><p>'+['Every tree tries the same four donors.','Each tree draws its own four donors.','The eight trees split all donors evenly.'][j]+'</p><svg role="img" aria-label="Tree by donor assignment" viewBox="0 0 320 80">'+T.map(t=>D.map(i=>'<rect x="'+(10*i)+'" y="'+(10*t)+'" width="8" height="8" rx="1.5" fill="'+(p[t].includes(i)?color:'#e4e9e7')+'"><title>Tree '+(t+1)+', donor '+(i+1)+', vote '+votes[t][i]+'</title></rect>').join('')).join('')+'</svg><div class="metric">Donors used <b>'+new Set(p.flat()).size+' / 32</b></div><div class="metric">This estimate <b>'+(est*100).toFixed(2)+'%</b></div><div class="metric">Expected error <strong>'+Math.max(0,[S,I,B][j]).toFixed(4)+'</strong></div></article>'}).join('');
+$('note').textContent=mode==='opposite'?'Every donor gets four votes for each class. Sharing cancels those votes exactly. Balancing breaks the cancellation.':mode==='equal'?'Every tree responds identically. Covering each donor once reproduces the full target exactly.':'Balancing cuts expected error by '+(100*(1-B/I)).toFixed(1)+'% versus independent draws in this example. A single shuffle can still favor another method.';
+}
+$('draw').onclick=show;$('regime').onchange=show;show();
+</script></html>
